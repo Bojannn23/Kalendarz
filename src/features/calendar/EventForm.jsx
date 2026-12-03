@@ -92,6 +92,7 @@ function EventForm({
         new Date(`${form.startDate}T12:00:00`),
       )
     : 'Wybierz datę'
+  const isPrivateEvent = profile.role === 'teacher' || Boolean(form.isPrivate)
 
   return (
     <section className="event-form-page">
@@ -102,9 +103,11 @@ function EventForm({
         <div>
           <h1>{isEditing ? 'Edytuj wydarzenie' : 'Dodaj wydarzenie'}</h1>
           <p>{isEditing ? 'Zaktualizuj informacje widoczne w kalendarzu szkoły.' : 'Zaplanuj nowy termin w roku szkolnym.'}</p>
-          {profile.role === 'teacher' && <p className="text-muted">To wydarzenie będzie widoczne tylko dla Ciebie.</p>}
+          {profile.role === 'teacher' && <p className="text-muted">To wydarzenie będzie widoczne tylko dla Ciebie i administratorów.</p>}
         </div>
-        <span className="form-status">{isEditing ? 'Opublikowane' : 'Nowe · niezapisane'}</span>
+        <span className="form-status">
+          {isEditing ? (event.isPrivate ? 'Prywatne' : 'Opublikowane') : 'Nowe · niezapisane'}
+        </span>
       </div>
 
       <form className="form-layout row g-3" onSubmit={submit} noValidate>
@@ -188,8 +191,12 @@ function EventForm({
             <p>Odbiorcy: {form.audience}</p>
           </div>
           <div className="info-card alert mb-0">
-            <strong>Wspólny kalendarz szkoły</strong>
-            <p>Po zapisaniu wydarzenie będzie widoczne dla uczniów, rodziców i nauczycieli.</p>
+            <strong>{isPrivateEvent ? 'Prywatne wydarzenie' : 'Wspólny kalendarz szkoły'}</strong>
+            <p>
+              {isPrivateEvent
+                ? 'Wydarzenie widzą jego autor i administratorzy.'
+                : 'Po zapisaniu wydarzenie będzie widoczne dla uczniów, rodziców i nauczycieli.'}
+            </p>
           </div>
         </aside>
       </form>

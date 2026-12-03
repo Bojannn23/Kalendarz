@@ -226,8 +226,7 @@ function CalendarPage() {
   const canManageEvent = (event) => {
     if (!event) return false
     return profile?.role === 'admin'
-      ? !event.isPrivate
-      : profile?.role === 'teacher' && event.isPrivate && event.createdBy === profile.id
+      || (profile?.role === 'teacher' && event.isPrivate && event.createdBy === profile.id)
   }
 
   async function reloadEvents() {
