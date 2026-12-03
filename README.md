@@ -34,7 +34,7 @@ Polecenia `npm run build` i `npm run lint` służą odpowiednio do budowania i s
 
 1. Zależności Supabase są instalowane razem z pozostałymi przez `npm install`.
 2. Skopiuj `.env.example` do `.env.local`. Wpisz adres projektu i klucz publishable z ustawień Supabase w zmiennych `VITE_SUPABASE_URL` oraz `VITE_SUPABASE_PUBLISHABLE_KEY`. `.env.local` jest ignorowany przez Git. Po zmianie zmiennych uruchom ponownie Vite.
-3. W Supabase otwórz **SQL Editor** i wykonaj migracje z katalogu `supabase/migrations` w kolejności nazw. Pierwsza tworzy tabele, polityki Row Level Security (RLS) i przykładowe wydarzenia. Druga zmienia rolę `viewer` na `teacher` i dodaje prywatne wydarzenia nauczycieli. Kolejne aktualizują nazwę szkoły, przywracają zalogowanym użytkownikom odczyt kategorii oraz wymuszają, by daty wydarzeń mieściły się w przypisanym roku szkolnym. W istniejącej bazie wykonaj migracje, których jeszcze nie zastosowano.
+3. W Supabase otwórz **SQL Editor** i wykonaj migracje z katalogu `supabase/migrations` w kolejności nazw. Pierwsza tworzy tabele, polityki Row Level Security (RLS) i przykładowe wydarzenia. Kolejne aktualizują role, prywatne wydarzenia, nazwę szkoły i polityki odczytu oraz wymuszają poprawność dat. Migracje dla ZS4 dodają odbiorców klas I–V i rodziców, a także praktyki i wydarzenia z kalendarza roku 2026/2027. Migracja `20261203110000_clean_zs4_events.sql` jest jednorazowa: usuwa wszystkie wydarzenia ZS4 ze wszystkich lat szkolnych. Nie uruchamiaj jej ponownie po dodaniu nowych wydarzeń. Migracja `20261203120000_restore_zs4_school_calendar.sql` uzupełnia plan roku szkolnego i poprawne zakresy praktyk. Święta ustawowe są generowane przez aplikację, nie są wierszami tabeli wydarzeń i pozostają niezależne od migracji czyszczącej. W istniejącej bazie wykonaj migracje, których jeszcze nie zastosowano.
 4. Utwórz konto przez **Authentication → Users**. Publiczna rejestracja nie jest wymagana.
 5. Przypisz konto do szkoły w SQL Editorze. Zastąp adres e-mail administratorem:
 
@@ -44,7 +44,7 @@ Polecenia `npm run build` i `npm run lint` służą odpowiednio do budowania i s
    from auth.users auth_user
    cross join public.schools school
    where auth_user.email = 'admin@twoja-szkola.pl'
-     and school.slug = 'sp24';
+     and school.slug = 'ZS4';
    ```
 
    Kolejnych nauczycieli dodaj w ten sam sposób, zmieniając rolę na `teacher`. Nauczyciel może dodawać wydarzenia dla wybranych odbiorców/klas; widzi je tylko konto, które je utworzyło. Administratorzy dodają wydarzenia widoczne w całej szkole. Nie dodawaj edycji profilu ani zmiany roli po stronie klienta.

@@ -29,14 +29,21 @@ function EventForm({
   onSave,
   onDelete,
 }) {
-  const [form, setForm] = useState(() => event || {
-    ...emptyEvent,
-    category: categories[0]?.name || '',
-    audience: audiences[0]?.name || '',
-    startDate: initialDate,
-    endDate: initialDate,
-    organizer: profile.fullName || '',
-  })
+  const [form, setForm] = useState(() => event
+    ? {
+        ...event,
+        audience: audiences.some((audience) => audience.name === event.audience)
+          ? event.audience
+          : audiences[0]?.name || '',
+      }
+    : {
+        ...emptyEvent,
+        category: categories[0]?.name || '',
+        audience: audiences[0]?.name || '',
+        startDate: initialDate,
+        endDate: initialDate,
+        organizer: profile.fullName || '',
+      })
   const [errors, setErrors] = useState({})
   const isEditing = Boolean(event)
 
@@ -212,7 +219,7 @@ function FormField({ label, required, error, className = '', children }) {
 }
 
 export function CategoryBadge({ category }) {
-  const slug = { Organizacja: 'organization', Spotkania: 'meeting', Uroczystości: 'ceremony', Wycieczki: 'trip' }[category]
+  const slug = { Organizacja: 'organization', Spotkania: 'meeting', Uroczystości: 'ceremony', Wycieczki: 'trip', Egzaminy: 'exams' }[category]
   return <span className={`category-badge category-${slug}`}><span className="category-badge__dot" />{category}</span>
 }
 

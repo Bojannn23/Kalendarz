@@ -898,36 +898,64 @@ body {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
+.year-month__day--holiday {
+  background-color: rgb(239 52 52 / 18%);
+  color: #b42323;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #d92d2d;
+}
+
+.year-month__day--today.year-month__day--holiday {
+  box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 1px #d92d2d;
+}
+
+.year-month__day--practice {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.year-overview__legend-swatch--holiday,
+.calendar-grid__legend-swatch--holiday {
+  border-color: #d92d2d;
+  background-color: rgb(239 52 52 / 18%);
+}
+
 .practice-hatch {
   background-image: repeating-linear-gradient(
     135deg,
-    transparent 0 4px,
-    var(--practice-hatch-color) 4px 5px
+    transparent 0 9px,
+    var(--practice-hatch-color) 9px 10px
   );
 }
 
 .practice-hatch--november {
   --practice-hatch-color: rgb(220 48 48 / 82%);
+  --practice-marker-color: #dc3030;
 }
 
 .practice-hatch--february {
-  --practice-hatch-color: rgb(214 49 133 / 82%);
+  --practice-hatch-color: rgb(37 99 235 / 82%);
+  --practice-marker-color: #2563eb;
 }
 
 .practice-hatch--april {
   --practice-hatch-color: rgb(222 104 24 / 82%);
+  --practice-marker-color: #de6818;
 }
 
 :root[data-theme='dark'] .practice-hatch--november {
   --practice-hatch-color: rgb(255 104 104 / 92%);
+  --practice-marker-color: #ff6868;
 }
 
 :root[data-theme='dark'] .practice-hatch--february {
-  --practice-hatch-color: rgb(255 113 188 / 92%);
+  --practice-hatch-color: rgb(117 183 255 / 92%);
+  --practice-marker-color: #75b7ff;
 }
 
 :root[data-theme='dark'] .practice-hatch--april {
   --practice-hatch-color: rgb(255 160 91 / 92%);
+  --practice-marker-color: #ffa05b;
 }
 
 .year-month__markers {
@@ -1620,6 +1648,12 @@ body {
   flex: 1;
 }
 
+.month-navigation--calendar h2 {
+  min-width: 200px;
+  flex: 0 0 200px;
+  white-space: nowrap;
+}
+
 .month-navigation--list {
   --month-navigation-current-size: 17px;
   flex: 1;
@@ -1692,6 +1726,7 @@ body {
 }
 
 .calendar-day {
+  position: relative;
   min-width: 0;
   min-height: 128px;
   border-top: 1px solid var(--border);
@@ -1715,6 +1750,34 @@ body {
 
 .calendar-day--selected {
   background: var(--primary-light) !important;
+}
+
+.calendar-day--holiday {
+  box-shadow: inset 0 0 0 2px #d92d2d;
+}
+
+.calendar-grid__legend {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding: 8px 12px;
+}
+
+.calendar-grid__legend-group {
+  display: grid;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.calendar-grid__legend-label {
+  color: var(--text);
+}
+
+.calendar-grid__legend-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
 }
 
 .calendar-day__number {
@@ -1837,6 +1900,11 @@ body {
   color: #9a7025;
 }
 
+.category-exams {
+  background: #f9edf4;
+  color: #a13e70;
+}
+
 .event-color-dot {
   color: hsl(var(--event-hue) 62% 36%);
 }
@@ -1898,6 +1966,75 @@ body {
 .selected-date-card span {
   color: #5d8277;
   font-size: 12px;
+}
+
+.selected-day-holiday {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: 7px;
+  padding: 12px;
+  background: var(--surface);
+}
+
+.selected-day-holiday > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.selected-day-holiday__content {
+  display: grid;
+  gap: 3px;
+}
+
+.selected-day-holiday__content > span {
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.selected-day-holiday__content > strong {
+  font-size: 13px;
+}
+
+.selected-day-practice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--practice-marker-color);
+  border-radius: 7px;
+  padding: 12px;
+  background: var(--surface);
+}
+
+.selected-day-practice > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--practice-marker-color);
+}
+
+.selected-day-practice__content {
+  display: grid;
+  gap: 3px;
+}
+
+.selected-day-practice__content > span {
+  color: var(--practice-marker-color);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.selected-day-practice__content > strong {
+  font-size: 13px;
+}
+
+.selected-day-practice__content > small {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .event-card {
@@ -2651,8 +2788,9 @@ a:focus-visible {
 
   .month-navigation--calendar h2 {
     min-width: 0;
-    flex: 1;
+    flex: 0 0 auto;
     font-size: 18px;
+    white-space: nowrap;
   }
 
   .month-navigation--calendar {

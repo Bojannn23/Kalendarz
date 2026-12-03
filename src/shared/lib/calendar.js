@@ -18,6 +18,7 @@ export const categoryClassNames = {
   Spotkania: 'meeting',
   Uroczystości: 'ceremony',
   Wycieczki: 'trip',
+  Egzaminy: 'exams',
 }
 
 const categoryColorHues = {
@@ -25,10 +26,15 @@ const categoryColorHues = {
   meeting: 210,
   ceremony: 267,
   trip: 40,
+  exams: 325,
 }
 
 export function getCategoryColorHue(category) {
   return categoryColorHues[categoryClassNames[category]] ?? 210
+}
+
+export function isWeekend(date) {
+  return date.getDay() === 0 || date.getDay() === 6
 }
 
 export function getEventColorHues(events) {
@@ -36,6 +42,10 @@ export function getEventColorHues(events) {
     event.id,
     getCategoryColorHue(event.category),
   ]))
+}
+
+export function getEventSelectionDate(event, clickedDateKey) {
+  return clickedDateKey ?? event.startDate
 }
 
 export function getSchoolYearLabel(date = new Date()) {

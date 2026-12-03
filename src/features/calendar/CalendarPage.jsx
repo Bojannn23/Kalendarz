@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  FiBriefcase,
   FiCalendar,
   FiClock,
   FiEdit2,
@@ -14,11 +15,15 @@ import {
 import AppLayout from '../../shared/layouts/AppLayout.jsx'
 import {
   formatFullDate,
+  formatShortDate,
   getEventColorHues,
+  getEventSelectionDate,
   getSchoolYearLabel,
   getWarsawToday,
+  isWeekend,
   toDateKey,
 } from '../../shared/lib/calendar.js'
+import { getPolishStatutoryHolidays } from '../../shared/lib/polishHolidays.js'
 import CalendarGrid from './CalendarGrid.jsx'
 import DeleteEventDialog from './DeleteEventDialog.jsx'
 import EventForm, { CategoryBadge } from './EventForm.jsx'
@@ -30,6 +35,7 @@ import YearCalendar from './YearCalendar.jsx'
 import {
   deleteEvent as deleteEventRecord,
   fetchEvents,
+  fetchPracticePeriods,
   fetchProfile,
   fetchSchoolYear,
   fetchTaxonomy,
@@ -38,12 +44,14 @@ import {
   signOut,
 } from './eventsApi.js'
 import { isSupabaseConfigured, supabase } from '../../shared/lib/supabase.js'
+import { getSchoolAudiences } from './audienceOptions.js'
 
 function CalendarPage() {
   const [theme, setTheme] = useState(() => (
     localStorage.getItem('calendar-theme') === 'dark' ? 'dark' : 'light'
   ))
   const [events, setEvents] = useState([])
+  const [practicePeriods, setPracticePeriods] = useState([])
   const [profile, setProfile] = useState(null)
   const [schoolYear, setSchoolYear] = useState(null)
   const [taxonomy, setTaxonomy] = useState({ categories: [], audiences: [] })
@@ -65,7 +73,6 @@ function CalendarPage() {
     return new Date(year, month - 1, 1)
   })
   const [monthTransitionDirection, setMonthTransitionDirection] = useState(null)
-  const [categoryFilter, setCategoryFilter] = useState('')
   const [audienceFilter, setAudienceFilter] = useState('')
   const [search, setSearch] = useState('')
 
@@ -89,6 +96,7 @@ function CalendarPage() {
         setProfile(null)
         setSchoolYear(null)
         setEvents([])
+        setPracticePeriods([])
         setAuthState('signed-out')
         return
       }
@@ -99,6 +107,7 @@ function CalendarPage() {
         if (!active || currentRequest !== requestId) return
         if (!nextProfile) {
           setProfile(null)
+          setPracticePeriods([])
           setAuthState('profile-missing')
           return
         }
@@ -113,12 +122,16 @@ function CalendarPage() {
           throw new Error(`W bazie nie ma skonfigurowanego roku szkolnego ${yearLabel}. Zastosuj migrację Supabase.`)
         }
 
-        const nextEvents = await fetchEvents(nextSchoolYear.id, nextTaxonomy.categories)
+        const [nextEvents, nextPracticePeriods] = await Promise.all([
+          fetchEvents(nextSchoolYear.id, nextTaxonomy.categories),
+          fetchPracticePeriods(nextSchoolYear.id),
+        ])
         if (!active || currentRequest !== requestId) return
         setProfile(nextProfile)
         setSchoolYear(nextSchoolYear)
         setTaxonomy(nextTaxonomy)
         setEvents(nextEvents)
+        setPracticePeriods(nextPracticePeriods)
         setToday(getWarsawToday())
         setAuthState('ready')
       } catch (error) {
@@ -154,14 +167,17 @@ function CalendarPage() {
   const visibleEvents = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase('pl-PL')
     return [...events]
-      .filter((event) => !categoryFilter || event.categoryId === categoryFilter)
       .filter((event) => !audienceFilter || event.audienceId === audienceFilter)
       .filter((event) => (
         !normalizedSearch ||
         `${event.title} ${event.description} ${event.location}`.toLocaleLowerCase('pl-PL').includes(normalizedSearch)
       ))
       .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime))
-  }, [events, categoryFilter, audienceFilter, search])
+  }, [events, audienceFilter, search])
+  const schoolAudiences = useMemo(
+    () => getSchoolAudiences(profile?.schoolSlug, taxonomy.audiences),
+    [profile?.schoolSlug, taxonomy.audiences],
+  )
   const eventColorHues = useMemo(() => getEventColorHues(events), [events])
 
   const monthRange = useMemo(() => ({
@@ -180,6 +196,27 @@ function CalendarPage() {
     () => visibleEvents.filter((event) => event.startDate <= selectedDate && event.endDate >= selectedDate),
     [visibleEvents, selectedDate],
   )
+  const selectedHoliday = useMemo(
+    () => schoolYear
+      ? getPolishStatutoryHolidays(schoolYear.start_date, schoolYear.end_date)
+        .find((holiday) => holiday.dateKey === selectedDate) || null
+      : null,
+    [schoolYear, selectedDate],
+  )
+  const selectedPracticePeriod = useMemo(() => {
+    if (
+      !schoolYear
+      || selectedDate < schoolYear.start_date
+      || selectedDate > schoolYear.end_date
+      || isWeekend(new Date(`${selectedDate}T12:00:00`))
+    ) {
+      return null
+    }
+
+    return practicePeriods.find(
+      (period) => selectedDate >= period.startDate && selectedDate <= period.endDate,
+    ) || null
+  }, [practicePeriods, schoolYear, selectedDate])
   const upcomingEvent = useMemo(
     () => visibleEvents.find((event) => event.startDate > selectedDate),
     [visibleEvents, selectedDate],
@@ -203,10 +240,9 @@ function CalendarPage() {
     setCurrentMonth((month) => new Date(month.getFullYear(), month.getMonth() + amount, 1))
   }
 
-  function selectDate(date) {
-    const key = typeof date === 'string' ? date : toDateKey(date)
-    setSelectedDate(key)
-    const [year, month] = key.split('-').map(Number)
+  function selectDate(dateKey) {
+    setSelectedDate(dateKey)
+    const [year, month] = dateKey.split('-').map(Number)
     const nextMonth = new Date(year, month - 1, 1)
     if (nextMonth.getTime() !== currentMonth.getTime()) {
       setMonthTransitionDirection(nextMonth < currentMonth ? 'previous' : 'next')
@@ -297,8 +333,8 @@ function CalendarPage() {
     setDeleteTarget(event)
   }
 
-  function selectEvent(event) {
-    selectDate(event.startDate)
+  function selectEvent(event, clickedDateKey) {
+    selectDate(getEventSelectionDate(event, clickedDateKey))
     setCalendarView('month')
     setPage('calendar')
   }
@@ -367,7 +403,7 @@ function CalendarPage() {
             initialDate={selectedDate}
             schoolYear={schoolYear}
             categories={taxonomy.categories}
-            audiences={taxonomy.audiences}
+            audiences={schoolAudiences}
             saving={mutationBusy}
             saveError={mutationError}
             onCancel={() => setPage(previousPage)}
@@ -400,18 +436,11 @@ function CalendarPage() {
                   />
                 </label>
               )}
-              <label className="select-field select-field--category">
-                <span className="sr-only">Filtr kategorii</span>
-                <select className="form-select" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-                  <option value="">Wszystkie kategorie</option>
-                  {taxonomy.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </label>
               <label className="select-field select-field--audience">
                 <span className="sr-only">Filtr odbiorców</span>
                 <select className="form-select" value={audienceFilter} onChange={(event) => setAudienceFilter(event.target.value)}>
-                  <option value="">Cała szkoła</option>
-                  {taxonomy.audiences.map((audience) => <option key={audience.id} value={audience.id}>{audience.name}</option>)}
+                  <option value="">Wszyscy odbiorcy</option>
+                  {schoolAudiences.map((audience) => <option key={audience.id} value={audience.id}>{audience.name}</option>)}
                 </select>
               </label>
               <div className="view-switch btn-group" role="group" aria-label="Widok wydarzeń">
@@ -450,6 +479,7 @@ function CalendarPage() {
                     schoolYear={schoolYear}
                     schoolName={profile.schoolName}
                     events={visibleEvents}
+                    practicePeriods={practicePeriods}
                     categories={taxonomy.categories}
                     eventColorHues={eventColorHues}
                     today={today}
@@ -470,9 +500,11 @@ function CalendarPage() {
                   <div className="calendar-main col-12 col-xl-9">
                     <CalendarGrid
                       currentMonth={currentMonth}
+                      schoolYear={schoolYear}
                       monthTransitionDirection={monthTransitionDirection}
                       selectedDate={selectedDate}
                       events={monthEvents}
+                      practicePeriods={practicePeriods}
                       eventColorHues={eventColorHues}
                       today={today}
                       onMonthChange={changeMonth}
@@ -485,6 +517,8 @@ function CalendarPage() {
                     className="col-12 col-xl-3"
                     selectedDate={selectedDate}
                     events={selectedEvents}
+                    holiday={selectedHoliday}
+                    practicePeriod={selectedPracticePeriod}
                     upcomingEvent={upcomingEvent}
                     onEdit={startEdit}
                     onDelete={requestDelete}
@@ -530,7 +564,7 @@ function CalendarPage() {
       {showImport && canImportEvents && (
         <ImportEventsDialog
           categories={taxonomy.categories}
-          audiences={taxonomy.audiences}
+          audiences={schoolAudiences}
           schoolYear={schoolYear}
           busy={mutationBusy}
           onClose={() => setShowImport(false)}
@@ -545,6 +579,8 @@ function SelectedDayPanel({
   className = '',
   selectedDate,
   events,
+  holiday,
+  practicePeriod,
   upcomingEvent,
   onEdit,
   onDelete,
@@ -564,13 +600,35 @@ function SelectedDayPanel({
         <strong>{dayTitle}</strong>
         <span>{capitalize(weekday)} · {events.length} {pluralize(events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}{isToday ? ' · Dzisiaj' : ''}</span>
       </div>
+      {practicePeriod && (
+        <article
+          className={`selected-day-practice practice-hatch--${practicePeriod.slug}`}
+          aria-label="Praktyki zawodowe"
+        >
+          <FiBriefcase aria-hidden="true" />
+          <div className="selected-day-practice__content">
+            <span>Praktyki zawodowe</span>
+            <strong>Klasy: {practicePeriod.classes.join(', ')}</strong>
+            <small>{formatShortDate(practicePeriod.startDate)} – {formatShortDate(practicePeriod.endDate)}</small>
+          </div>
+        </article>
+      )}
+      {holiday && (
+        <article className="selected-day-holiday" aria-label="Święto ustawowe">
+          <FiCalendar aria-hidden="true" />
+          <div className="selected-day-holiday__content">
+            <span>Święto ustawowe</span>
+            <strong>{holiday.title}</strong>
+          </div>
+        </article>
+      )}
       {events.length ? events.map((event) => (
         <EventCard key={event.id} event={event} canManage={canManageEvent(event)} onEdit={onEdit} onDelete={onDelete} onSelect={onSelect} />
       )) : (
         <div className="empty-day">
           <FiCalendar />
-          <strong>Brak wydarzeń w tym dniu</strong>
-          <span>W wybranym dniu nie zaplanowano terminów.</span>
+          <strong>{holiday ? 'Brak innych wydarzeń w tym dniu' : 'Brak wydarzeń w tym dniu'}</strong>
+          <span>{holiday ? 'W wybranym dniu nie zaplanowano innych terminów.' : 'W wybranym dniu nie zaplanowano terminów.'}</span>
           <button className="btn btn-outline-secondary" type="button" onClick={onCreate}><FiPlus /> Dodaj wydarzenie</button>
         </div>
       )}

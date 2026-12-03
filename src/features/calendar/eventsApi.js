@@ -25,7 +25,7 @@ export async function fetchProfile(userId) {
   const client = requireSupabase()
   const { data, error } = await client
     .from('profiles')
-    .select('id, full_name, role, school_id, schools(name)')
+    .select('id, full_name, role, school_id, schools(name, slug)')
     .eq('id', userId)
     .maybeSingle()
 
@@ -38,6 +38,7 @@ export async function fetchProfile(userId) {
     role: data.role,
     schoolId: data.school_id,
     schoolName: data.schools?.name || 'Szkoła',
+    schoolSlug: data.schools?.slug || '',
   }
 }
 
@@ -52,6 +53,31 @@ export async function fetchSchoolYear(schoolId, label) {
 
   if (error) throw error
   return data
+}
+
+export async function fetchPracticePeriods(schoolYearId) {
+  const client = requireSupabase()
+  const { data, error } = await client
+    .from('practice_periods')
+    .select('id, slug, label, start_date, end_date, classes')
+    .eq('school_year_id', schoolYearId)
+    .order('start_date')
+
+  if (error?.code === 'PGRST205') {
+    throw new Error(
+      'Brak tabeli praktyk w Supabase. Zastosuj migrację supabase/migrations/20261203000000_practice_periods.sql.',
+    )
+  }
+  if (error) throw error
+
+  return data.map((record) => ({
+    id: record.id,
+    slug: record.slug,
+    label: record.label,
+    startDate: record.start_date,
+    endDate: record.end_date,
+    classes: record.classes,
+  }))
 }
 
 export async function fetchTaxonomy() {

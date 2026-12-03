@@ -3,6 +3,8 @@ import {
   formatFullDate,
   formatMonth,
   formatShortDate,
+  getMonthCalendarDays,
+  isWeekend,
   toDateKey,
 } from '../../shared/lib/calendar.js'
 import { getPolishStatutoryHolidays } from '../../shared/lib/polishHolidays.js'
@@ -60,25 +62,6 @@ function getWeekdayCount(month, schoolYear) {
   return count
 }
 
-function getPracticePeriods(schoolYear) {
-  if (schoolYear.label !== '2026/2027') return []
-
-  const startYear = Number(schoolYear.start_date.slice(0, 4))
-  const periods = [
-    { id: 'november', label: 'Listopad', year: startYear, month: 10, classes: ['4A', '4E', '5B (KZ)'] },
-    { id: 'february', label: 'Luty', year: startYear + 1, month: 1, classes: ['3EP', '3F'] },
-    { id: 'april', label: 'Kwiecień', year: startYear + 1, month: 3, classes: ['4DH', '4E', '4P'] },
-  ]
-
-  return periods
-    .map((period) => {
-      const start = new Date(period.year, period.month, 1)
-      const end = new Date(period.year, period.month + 1, 0)
-      return { ...period, startDate: toDateKey(start), endDate: toDateKey(end) }
-    })
-    .filter((period) => period.endDate >= schoolYear.start_date && period.startDate <= schoolYear.end_date)
-}
-
 function formatPrintDateRange(startDate, endDate) {
   if (!endDate || endDate === startDate) return formatShortDate(startDate)
 
@@ -105,7 +88,7 @@ function SemesterDates({ title, events, onDateSelect }) {
               <button
                 className="year-semester__event"
                 type="button"
-                onClick={() => onDateSelect(new Date(`${event.startDate}T12:00:00`))}
+                onClick={() => onDateSelect(event.startDate)}
               >
                 <time dateTime={event.startDate}>{formatShortDate(event.startDate)}</time>
                 <span>{event.title}</span>
@@ -121,12 +104,11 @@ function SemesterDates({ title, events, onDateSelect }) {
   )
 }
 
-function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHues, today, onDateSelect, onMonthSelect }) {
+function YearCalendar({ schoolYear, schoolName, events, practicePeriods, categories, eventColorHues, today, onDateSelect, onMonthSelect }) {
   const months = getSchoolMonths(schoolYear)
-  const practicePeriods = getPracticePeriods(schoolYear)
   const statutoryHolidays = getPolishStatutoryHolidays(schoolYear.start_date, schoolYear.end_date)
   const statutoryHolidayDates = new Set(statutoryHolidays.map((holiday) => holiday.dateKey))
-  const printedCategoryNames = new Set(['Organizacja', 'Uroczystości', 'Spotkania'])
+  const printedCategoryNames = new Set(['Organizacja', 'Uroczystości', 'Spotkania', 'Egzaminy'])
   const printedCategories = categories.filter((category) => printedCategoryNames.has(category.name))
   const printedEvents = events.filter((event) => printedCategoryNames.has(event.category))
   const printableDates = [
@@ -137,7 +119,7 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
     })),
     ...practicePeriods.map((period) => ({
       id: `practice-${period.id}`,
-      hatchId: period.id,
+      hatchId: period.slug,
       startDate: period.startDate,
       endDate: period.endDate,
       title: `Praktyki zawodowe · ${period.label}`,
@@ -168,8 +150,8 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
     ...practicePeriods.map((period) => ({
       id: `practice-${period.id}`,
       title: `Praktyki zawodowe · ${period.label}`,
-      swatchClass: `print-calendar__swatch practice-hatch practice-hatch--${period.id}`,
-      items: printableDates.filter((item) => item.type === 'practice' && item.hatchId === period.id),
+      swatchClass: `print-calendar__swatch practice-hatch practice-hatch--${period.slug}`,
+      items: printableDates.filter((item) => item.type === 'practice' && item.hatchId === period.slug),
     })),
   ].filter((group) => group.items.length > 0)
   const startDate = new Date(`${schoolYear.start_date}T12:00:00`)
@@ -186,7 +168,7 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
           const monthStart = toDateKey(month)
           const monthEnd = toDateKey(new Date(month.getFullYear(), month.getMonth() + 1, 0))
           const monthEvents = events.filter((event) => event.startDate <= monthEnd && event.endDate >= monthStart)
-          const days = getMonthDays(month, 6)
+          const days = getMonthCalendarDays(month)
 
           return (
             <section className="year-month card" key={monthStart}>
@@ -208,18 +190,23 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
                   const dateKey = toDateKey(date)
                   const inMonth = date.getMonth() === month.getMonth()
                   const inSchoolYear = dateKey >= schoolYear.start_date && dateKey <= schoolYear.end_date
+                  const weekend = isWeekend(date)
                   const dayEvents = inMonth && inSchoolYear
                     ? monthEvents.filter((event) => event.startDate <= dateKey && event.endDate >= dateKey)
                     : []
-                  const practicePeriod = inMonth && inSchoolYear
+                  const practicePeriod = inMonth && inSchoolYear && !weekend
                     ? practicePeriods.find((period) => dateKey >= period.startDate && dateKey <= period.endDate)
+                    : null
+                  const holiday = inMonth && inSchoolYear
+                    ? statutoryHolidays.find((item) => item.dateKey === dateKey)
                     : null
                   const classes = [
                     'year-month__day',
                     (!inMonth || !inSchoolYear) && 'year-month__day--outside',
-                    inMonth && (date.getDay() === 0 || date.getDay() === 6) && 'year-month__day--weekend',
+                    inMonth && weekend && 'year-month__day--weekend',
                     dateKey === today && inMonth && 'year-month__day--today',
-                    practicePeriod && `practice-hatch practice-hatch--${practicePeriod.id}`,
+                    holiday && 'year-month__day--holiday',
+                    practicePeriod && `year-month__day--practice practice-hatch practice-hatch--${practicePeriod.slug}`,
                   ].filter(Boolean).join(' ')
 
                   return (
@@ -228,9 +215,9 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
                       type="button"
                       key={dateKey}
                       disabled={!inMonth || !inSchoolYear}
-                      aria-label={`${formatFullDate(date)}${dayEvents.length ? `, ${dayEvents.length} wydarzeń` : ''}${practicePeriod ? `, praktyki zawodowe, klasy ${practicePeriod.classes.join(', ')}` : ''}`}
-                      title={practicePeriod ? `Praktyki zawodowe: ${practicePeriod.classes.join(', ')}` : undefined}
-                      onClick={() => onDateSelect(date)}
+                      aria-label={`${formatFullDate(date)}${holiday ? `, ${holiday.title}, dzień ustawowo wolny` : ''}${dayEvents.length ? `, ${dayEvents.length} wydarzeń` : ''}${practicePeriod ? `, praktyki zawodowe, klasy ${practicePeriod.classes.join(', ')}` : ''}`}
+                      title={[holiday?.title, practicePeriod && `Praktyki zawodowe: ${practicePeriod.classes.join(', ')}`].filter(Boolean).join(' · ') || undefined}
+                      onClick={() => onDateSelect(dateKey)}
                     >
                       {date.getDate()}
                       {dayEvents.length > 0 && (
@@ -267,6 +254,10 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
             <span className="year-overview__legend-swatch year-overview__legend-swatch--today" aria-hidden="true" />
             <span>Dzisiaj</span>
           </div>
+          <div className="year-overview__legend-item">
+            <span className="year-overview__legend-swatch year-overview__legend-swatch--holiday" aria-hidden="true" />
+            <span>Dzień ustawowo wolny</span>
+          </div>
           {categories.map((category) => (
             <div className="year-overview__legend-item" key={category.id}>
               <span
@@ -280,7 +271,7 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
           {practicePeriods.map((period) => (
             <div className="year-overview__legend-item" key={period.id}>
               <span
-                className={`year-overview__legend-swatch practice-hatch practice-hatch--${period.id}`}
+                className={`year-overview__legend-swatch practice-hatch practice-hatch--${period.slug}`}
                 aria-hidden="true"
               />
               <span>Praktyki zawodowe · {period.label}: {period.classes.join(', ')}</span>
@@ -346,9 +337,9 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
                       const dayEvents = inMonth && inSchoolYear
                         ? monthEvents.filter((event) => event.startDate <= dateKey && event.endDate >= dateKey)
                         : []
-                      const isWeekend = date.getDay() === 0 || date.getDay() === 6
+                      const weekend = isWeekend(date)
                       const isStatutoryHoliday = statutoryHolidayDates.has(dateKey)
-                      const practicePeriod = inMonth && inSchoolYear && !isWeekend && !isStatutoryHoliday
+                      const practicePeriod = inMonth && inSchoolYear && !weekend && !isStatutoryHoliday
                         ? practicePeriods.find((period) => dateKey >= period.startDate && dateKey <= period.endDate)
                         : null
 
@@ -357,10 +348,10 @@ function YearCalendar({ schoolYear, schoolName, events, categories, eventColorHu
                           className={[
                             'print-calendar__day',
                             (!inMonth || !inSchoolYear) && 'print-calendar__day--outside',
-                            isWeekend && 'print-calendar__day--weekend',
+                            weekend && 'print-calendar__day--weekend',
                             dayEvents.length > 0 && 'print-calendar__day--event',
                             isStatutoryHoliday && 'print-calendar__day--holiday',
-                            practicePeriod && `practice-hatch practice-hatch--${practicePeriod.id}`,
+                            practicePeriod && `practice-hatch practice-hatch--${practicePeriod.slug}`,
                           ].filter(Boolean).join(' ')}
                           style={dayEvents.length > 0 ? {
                             '--event-hue': eventColorHues.get(dayEvents[0].id),
