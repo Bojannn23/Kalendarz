@@ -1,55 +1,185 @@
-# Szkolny plan
+# Szkolny Kalendarz
 
-Responsywna aplikacja do przeglądania kalendarza i zarządzania wydarzeniami szkolnymi. Projekt korzysta z React, Vite, Bootstrap 5 i istniejących zależności z `package.json`.
+Responsywna aplikacja webowa do publikowania i przeglądania wydarzeń szkolnych. Projekt zapewnia kalendarz roczny, widok listy wydarzeń oraz panel administracyjny dla pracowników szkoły.
 
-## Struktura
+## Funkcje
 
-```text
-src/
-├── App.jsx
-├── main.jsx
-├── App.css
-├── index.css
-├── features/
-│   └── calendar/      # kalendarz, lista, formularz i zapytania do Supabase
-└── shared/
-    ├── layouts/       # wspólny układ desktop/mobile
-    └── lib/           # formatowanie dat i klient Supabase
-supabase/
-└── migrations/        # schemat bazy, dane początkowe i polityki RLS
+- przeglądanie wydarzeń według kategorii i zakresu dat,
+- widok kalendarza oraz listy wydarzeń,
+- dodawanie, edytowanie i usuwanie wydarzeń przez uprawnionych użytkowników,
+- wydarzenia publiczne i prywatne dla wybranych klas lub odbiorców,
+- osobne role: administrator i nauczyciel,
+- uwierzytelnianie i kontrola dostępów przez Supabase,
+- obsługa złożonego szkolnego harmonogramu, okresów praktyk i egzaminów,
+- responsywny interfejs mobilny i desktopowy.
+
+## Technologie
+
+- [React 19](https://react.dev/) — interfejs użytkownika,
+- [Vite 8](https://vite.dev/) — uruchamianie i budowanie aplikacji,
+- [Bootstrap 5](https://getbootstrap.com/) — komponenty i układ strony,
+- [Supabase](https://supabase.com/) — uwierzytelnianie, baza PostgreSQL i Row Level Security,
+- [ESLint](https://eslint.org/) — statyczna analiza kodu,
+- Node.js test runner — testy projektu.
+
+## Wymagania
+
+- Node.js **20 lub nowszy**,
+- npm,
+- konto i projekt Supabase.
+
+## Instalacja i uruchomienie
+
+1. Sklonuj repozytorium i przejdź do jego katalogu:
+
+```bash
+git clone https://github.com/Bojannn23/Kalendarz.git
+cd Kalendarz
 ```
 
-Układy, breakpointy, formularze, przyciski, karty i tabele wykorzystują Bootstrap 5. Własny CSS w `App.css` odpowiada głównie za wygląd kalendarza, kolory kategorii i elementy charakterystyczne dla projektu.
+2. Zainstaluj zależności:
 
-## Uruchomienie
-
-```sh
+```bash
 npm install
+```
+
+3. Skopiuj przykładowy plik środowiskowy:
+
+```bash
+cp .env.example .env.local
+```
+
+4. Uzupełnij zmienne środowiskowe opisane w sekcji **Konfiguracja Supabase**.
+
+5. Uruchom aplikację w trybie deweloperskim:
+
+```bash
 npm run dev
 ```
 
-Polecenia `npm run build` i `npm run lint` służą odpowiednio do budowania i sprawdzania projektu. `npm test` uruchamia testy narzędziem wbudowanym w Node.js.
+Domyślnie Vite udostępni aplikację pod adresem podanym w terminalu, zazwyczaj `http://localhost:5173`.
 
 ## Konfiguracja Supabase
 
-1. Zależności Supabase są instalowane razem z pozostałymi przez `npm install`.
-2. Skopiuj `.env.example` do `.env.local`. Wpisz adres projektu i klucz publishable z ustawień Supabase w zmiennych `VITE_SUPABASE_URL` oraz `VITE_SUPABASE_PUBLISHABLE_KEY`. `.env.local` jest ignorowany przez Git. Po zmianie zmiennych uruchom ponownie Vite.
-3. W Supabase otwórz **SQL Editor** i wykonaj migracje z katalogu `supabase/migrations` w kolejności nazw. Pierwsza tworzy tabele, polityki Row Level Security (RLS) i przykładowe wydarzenia. Kolejne aktualizują role, prywatne wydarzenia, nazwę szkoły i polityki odczytu oraz wymuszają poprawność dat. Migracje dla ZS4 dodają odbiorców klas I–V i rodziców, a także praktyki i wydarzenia z kalendarza roku 2026/2027. Migracja `20261203110000_clean_zs4_events.sql` jest jednorazowa: usuwa wszystkie wydarzenia ZS4 ze wszystkich lat szkolnych. Nie uruchamiaj jej ponownie po dodaniu nowych wydarzeń. Migracja `20261203120000_restore_zs4_school_calendar.sql` uzupełnia plan roku szkolnego i poprawne zakresy praktyk. Święta ustawowe są generowane przez aplikację, nie są wierszami tabeli wydarzeń i pozostają niezależne od migracji czyszczącej. W istniejącej bazie wykonaj migracje, których jeszcze nie zastosowano.
-4. Utwórz konto przez **Authentication → Users**. Publiczna rejestracja nie jest wymagana.
-5. Przypisz konto do szkoły w SQL Editorze. Zastąp adres e-mail administratorem:
+### 1. Utwórz projekt
 
-   ```sql
-   insert into public.profiles (id, school_id, full_name, role)
-   select auth_user.id, school.id, 'Anna Kowalska', 'admin'
-   from auth.users auth_user
-   cross join public.schools school
-   where auth_user.email = 'admin@twoja-szkola.pl'
-     and school.slug = 'ZS4';
-   ```
+Utwórz projekt Supabase, a następnie w ustawieniach projektu znajdź:
 
-   Kolejnych nauczycieli dodaj w ten sam sposób, zmieniając rolę na `teacher`. Nauczyciel może dodawać wydarzenia dla wybranych odbiorców/klas; widzi je tylko konto, które je utworzyło. Administratorzy dodają wydarzenia widoczne w całej szkole. Nie dodawaj edycji profilu ani zmiany roli po stronie klienta.
-6. Uruchom `npm run dev` i zaloguj się utworzonym kontem.
+- **Project URL** — używany jako `VITE_SUPABASE_URL`,
+- **Publishable key** — używany jako `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-Frontend używa wyłącznie klucza publishable. Uprawnienia do dodawania, edycji, usuwania i odczytu prywatnych wydarzeń wymuszają polityki RLS w bazie; role nie są przyznawane na podstawie stanu interfejsu. Klucza `service_role` nie wolno umieszczać w aplikacji.
+Dodaj te wartości do `.env.local`:
 
-Jeśli nie ma konfiguracji lub użytkownik nie ma profilu w szkole, aplikacja wyświetla komunikat zamiast atrap danych. Trwałość zapisów zależy od poprawnego uruchomienia migracji w projekcie Supabase.
+```dotenv
+VITE_SUPABASE_URL=https://twoj-projekt.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=twoj-klucz-publishable
+```
+
+Plik `.env.local` jest ignorowany przez Git i nie powinien być publikowany w repozytorium.
+
+Frontend używa wyłącznie klucza publicznego/publishable. Modyfikacje danych są kontrolowane przez polityki Row Level Security w bazie danych.
+
+### 2. Uruchom migracje
+
+W panelu Supabase otwórz **SQL Editor** i wykonaj wszystkie pliki z katalogu `supabase/migrations` w kolejności ich nazw, od najstarszej do najnowszej.
+
+Migracje tworzą m.in.:
+
+- szkoły, profile i klasy,
+- kategorie oraz wydarzenia,
+- uprawnienia oparte na rolach,
+- polityki RLS,
+- okresy praktyk i odbiorców,
+- dane początkowe kalendarza.
+
+### 3. Utwórz użytkownika
+
+W Supabase przejdź do **Authentication → Users** i utwórz konto użytkownika. Publiczna rejestracja nie jest wymagana.
+
+Następnie przypisz użytkownika do szkoły i nadaj mu rolę w tabeli `public.profiles`. Przykład dla administratora:
+
+```sql
+insert into public.profiles (id, school_id, full_name, role)
+select auth_user.id,
+       school.id,
+       'Anna Kowalska',
+       'admin'
+from auth.users auth_user
+cross join public.schools school
+where auth_user.email = 'admin@twoja-szkola.pl'
+  and school.slug = 'ZS4';
+```
+
+Rola `teacher` może zostać przypisana analogicznie:
+
+```sql
+'teacher'
+```
+
+Nauczyciele mogą zarządzać wydarzeniami prywatnymi zgodnie z politykami RLS skonfigurowanymi przez migracje. Administratorzy mogą zarządzać większym zakresem danych.
+
+## Dostępne polecenia
+
+```bash
+npm run dev      # uruchom serwer deweloperski Vite
+npm run build    # utwórz wersję produkcyjną w katalogu dist
+npm run preview  # podejrzyj lokalnie zbudowaną wersję produkcyjną
+npm run lint     # sprawdź kod narzędziem ESLint
+npm test         # uruchom testy Node.js
+```
+
+## Struktura projektu
+
+```text
+.
+├── src/
+│   ├── App.jsx                 # główny komponent aplikacji
+│   ├── main.jsx                # punkt wejścia React
+│   ├── App.css                 # główne style aplikacji
+│   ├── index.css               # style bazowe
+│   ├── features/
+│   │   └── calendar/           # kalendarz, widok listy i logika zdarzeń
+│   └── shared/
+│       ├── layouts/            # wspólne układy strony
+│       └── lib/                # konfiguracja Supabase i narzędzia pomocnicze
+├── supabase/
+│   └── migrations/             # schemat bazy i migracje danych
+├── public/                     # zasoby publiczne, jeśli są używane
+├── .env.example                # przykładowa konfiguracja środowiska
+├── package.json                # skrypty i zależności npm
+└── vite.config.js              # konfiguracja Vite
+```
+
+## Build produkcyjny
+
+```bash
+npm run build
+```
+
+Pliki do wdrożenia zostaną wygenerowane w katalogu `dist`. Rezultatem może być dowolny statyczny hosting obsługujący aplikacje Vite/SPA.
+
+Pamiętaj, aby ustawić zmienne `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY` również w środowisku produkcyjnym.
+
+## Rozwiązywanie problemów
+
+### Aplikacja pokazuje komunikat o braku konfiguracji
+
+Sprawdź, czy:
+
+- plik `.env.local` znajduje się w katalogu głównym projektu,
+- nazwy zmiennych są poprawne,
+- URL i publishable key pochodzą z właściwego projektu Supabase,
+- serwer deweloperski został uruchomiony ponownie po zmianie zmiennych środowiskowych.
+
+### Użytkownik nie widzi danych lub nie może edytować wydarzeń
+
+Sprawdź, czy:
+
+- wszystkie migracje zostały wykonane po kolei,
+- konto ma rekord w tabeli `public.profiles`,
+- rekord użytkownika ma poprawną wartość `role` i `school_id`,
+- polityki RLS zostały poprawnie utworzone w bazie.
+
+## Licencja
+
+Licencja nie została jeszcze określona w tym repozytorium.
